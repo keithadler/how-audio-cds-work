@@ -5,6 +5,11 @@ you fly the read head along it.**
 
 Drop in any WAV or MP3 and it becomes the subject.
 
+**Watch video** pauses the CD and opens the official “The One Who Let You Go”
+video in a separate tab. Return and press Play to continue from the same spot.
+The video requires an internet connection, including in the portable edition.
+The footer links to [The Aura Principle’s captioned player](https://theauraprinciple.com/#music-video).
+
 **[Open it →](https://keithadler.github.io/how-audio-cds-work/)**
 
 ![Disc overview and stereo sample microscope](docs/overview.png)

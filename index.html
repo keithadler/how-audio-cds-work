@@ -280,6 +280,23 @@
     .instruments{display:contents}
     .scope{grid-row:2}
   }
+  .watch{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:var(--brass);border-color:var(--brass-dim);white-space:nowrap}
+  .watch svg{width:15px;height:15px}
+  .caption-link{color:var(--brass);text-underline-offset:3px}
+  @media(max-width:1100px){
+    .masthead-actions{display:contents}
+    #loadBtn{margin-left:auto;order:1}
+    .wordmark{order:0}
+    #nowPlaying{order:2;flex-basis:100%}
+    .player{order:3;margin:0}
+    .watch{order:3;margin-left:auto}
+  }
+  @media(max-width:440px){
+    .player{gap:7px}
+    .player .btn{min-width:60px;padding-inline:8px}
+    .clock span{font-size:10px}
+    .watch{padding-inline:8px;letter-spacing:.04em;gap:5px}
+  }
 </style>
 
 <div class="app">
@@ -322,6 +339,10 @@
     </div>
     </div>
     <div class="masthead-actions">
+      <a class="btn watch" href="https://theauraprinciple.com/trailer/music_video.mp4?v=20261221" target="_blank" rel="noopener" aria-label="Watch video — The One Who Let You Go (opens in a new tab)" title="The One Who Let You Go · Opens in a new tab">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="3" width="18" height="14" rx="3"/><path d="M8 7l5 3-5 3z" fill="currentColor" stroke-linejoin="round"/></svg>
+        Watch video
+      </a>
       <button class="btn" id="loadBtn">Open file</button>
     </div>
   </header>
@@ -464,6 +485,7 @@
 
   <div class="colophon">
     <span>&ldquo;The One Who Let You Go&rdquo; &middot; Written by Keith Adler (BMI, IPI&nbsp;551038589) &middot; Performed by Marty Gregg &middot; The Aura Principle Soundtrack &middot; &copy;&nbsp;2026 Keith Adler &middot; Music <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC&nbsp;BY-NC&nbsp;4.0</a></span>
+    <span><a class="caption-link" href="https://theauraprinciple.com/#music-video" target="_blank" rel="noopener">Watch with English captions on The Aura Principle ↗</a></span>
     <span>Decoded in the browser &middot; space to play &middot; click to seek</span>
   </div>
 </div>
@@ -1439,7 +1461,9 @@
     document.getElementById('mLoud').setAttribute('aria-pressed', active==='loud'?'true':'false');
   }
 
+  var videoVisits = 0;
   function setMaster(name){
+    var visitsAtStart = videoVisits;
     if (name === active || !masters.modern) return;
     var was = playing, at = position();
     if (playing) stop(false);
@@ -1450,7 +1474,7 @@
       pressMaster(); showLoudness();
       offset = Math.min(at, buffer.duration);
       renderAll();
-      if (was) play();
+      if (was && visitsAtStart === videoVisits) play();
     };
     if (!masters[name]){
       veil.textContent = name === 'vintage' ? 'Cutting a 1990 master' : 'Cutting a 2026 master';
@@ -1884,6 +1908,16 @@
     if (was) play(); else paint();
   }
   playBtn.addEventListener('click', toggle);
+  // Leave playback to the official host. Keep the CD cued for the return trip.
+  document.querySelectorAll('.watch, .caption-link').forEach(function(link){
+    function pauseForVideo(e){
+      if(e.type==='auxclick' && e.button!==1)return;
+      videoVisits++;
+      if(playing)stop(false);
+    }
+    link.addEventListener('click',pauseForVideo);
+    link.addEventListener('auxclick',pauseForVideo);
+  });
   document.addEventListener('keydown', function(e){
     if (e.code === 'Space' && !e.target.closest('button,input,summary,a')){ e.preventDefault(); toggle(); }
   });
