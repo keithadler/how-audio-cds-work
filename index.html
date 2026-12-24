@@ -222,6 +222,64 @@
   input[type=file]{display:none}
   ::-webkit-scrollbar{width:8px}
   ::-webkit-scrollbar-thumb{background:var(--rule);border-radius:4px}
+  :root{--ink-faint:#96a3ba;--ink-dim:#b2bdd0;--brass:#ffc56a;--panel:#101621;--rule:#273145}
+  body{margin:0}
+  .app{max-width:1220px;gap:18px}
+  .wordmark h1{font-size:clamp(20px,2.3vw,32px);letter-spacing:-.035em;text-transform:none}
+  .wordmark:before{content:"";width:32px;height:32px;border-radius:50%;align-self:center;background:radial-gradient(circle,#0a0c11 18%,transparent 20%),conic-gradient(#7784fd,#77e3ff,#bda0ee,#ffc56a,#7784fd)}
+  #nowPlaying{color:var(--ink-dim);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;min-width:80px}
+  .controls{display:flex;width:100%;order:4;justify-content:space-between;gap:14px;overflow:auto}
+  .controls>*{flex:none}
+  .btn,.seg,.stepper,.strip{border-radius:7px}
+  .seg button,.stepper button{min-height:32px;letter-spacing:.03em}
+  .masthead{row-gap:15px;padding-bottom:13px}
+  .stage,.block,.notes,.quiz{border-radius:13px}
+  .console{grid-template-columns:minmax(0,1.48fr) minmax(386px,1fr);align-items:stretch}
+  .stage{aspect-ratio:auto;min-height:560px;background:radial-gradient(ellipse,#1c2940,#0c1019 74%)}
+  .stage>canvas#disc{position:absolute;inset:0}
+  .pip{width:19%;border-radius:8px}
+  .pip canvas{width:100%;height:auto}
+  .pip-bar{flex-wrap:wrap;gap:2px}
+  .instruments{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .block{padding:17px 19px}
+  .block h2{color:#c8d5eb;font-size:11px}
+  .scope{flex:1}
+  .sector,.word{font:12px var(--mono);display:flex;justify-content:space-between;align-items:center}
+  .sector{color:var(--ink-dim);margin:14px 0 8px}
+  #scopePlot{display:block;width:100%;background:#080e17;border-radius:6px}
+  #samplePick{width:100%;margin:3px 0 9px;accent-color:var(--brass);cursor:ew-resize}
+  .word{color:#65e0ec;margin:5px 0}
+  .word+.word{color:#d3a0ff}
+  .word code{font:clamp(12px,1.15vw,16px) var(--mono);letter-spacing:.045em}
+  .word span:last-child{min-width:6ch;text-align:right}
+  .steps{display:flex;gap:5px;margin:15px 0 10px}
+  .steps button{flex:auto;padding:8px 1px;letter-spacing:0;text-transform:none}
+  .rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+  @media(max-width:1080px){.rail{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:900px){
+    .console,.rail{grid-template-columns:minmax(0,1fr)}
+    .stage{aspect-ratio:1;min-height:0}
+    .app{gap:12px}
+    .masthead{gap:8px}
+    .wordmark{margin-right:auto}
+    .wordmark:before{width:22px;height:22px}
+    #nowPlaying{order:2;flex-basis:100%;font-size:12px}
+    .player{order:3;margin:0}
+    .masthead-actions{order:1}
+    .pip{right:4px;top:4px;width:22%}
+    .pip-bar span:first-child,.stage-note{display:none}
+    .block{padding:14px}
+    .tlabel.opt{display:inline}
+    .controls{scrollbar-width:thin}
+    .seg button{padding:7px 9px}
+    .controls{gap:9px}
+    .controls .tgroup:first-of-type{gap:5px}
+    .stepper button{padding:7px 10px}
+    .controls .tgroup:nth-child(2) .tlabel{display:none}
+    .pip-bar{letter-spacing:0}
+    .instruments{display:contents}
+    .scope{grid-row:2}
+  }
 </style>
 
 <div class="app">
@@ -229,13 +287,15 @@
   <header class="masthead">
     <div class="wordmark">
       <h1>How Audio <em>CDs</em> Work</h1>
-      <p>Actual size</p>
+
     </div>
+    <div id="nowPlaying"></div>
     <div class="player">
-      <button class="btn btn-primary" id="playBtn">Play</button>
+      <button class="btn btn-primary" id="playBtn" disabled>Play</button>
       <div class="clock"><span id="cPos">00:00:00</span> <span>/</span> <span id="cLen">00:00:00</span></div>
     </div>
     <div class="controls">
+    <div class="seg"><button id="whole" aria-pressed="true">Full disc</button><button id="follow" aria-pressed="false">Ride the groove</button></div>
     <div class="tgroup">
       <span class="tlabel">Zoom</span>
       <div class="stepper">
@@ -267,11 +327,51 @@
   </header>
 
   <div class="transport">
-    <div class="strip" id="strip"><canvas id="linear"></canvas></div>
+    <div class="strip" id="strip" tabindex="0" role="slider" aria-label="Track position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><canvas id="linear"></canvas></div>
     <div class="strip-labels"><span>Start of track</span><span id="transportMeta">MM:SS:FF &middot; 75 frames per second</span><span>End</span></div>
   </div>
   </div>
 
+  <div class="console">
+    <div class="stage" id="stage">
+      <div class="sheen"></div>
+      <canvas id="disc"></canvas>
+      <div class="pip">
+        <canvas id="pip"></canvas>
+        <div class="pip-bar"><span>Groove unrolled</span><span><b id="pipSpan">&mdash;</b></span></div>
+      </div>
+      <div class="stage-note" id="stageNote">Click the spiral to seek</div>
+      <div class="veil" id="veil">Loading</div>
+    </div>
+
+    <aside class="instruments">
+      <section class="block">
+        <h2>Read head</h2>
+        <dl class="readout">
+          <div class="row"><dt>Position</dt><dd class="big" id="rPos">00:00:00</dd></div>
+          <div class="row"><dt>Revolution</dt><dd id="rRev">&mdash;</dd></div>
+          <div class="row"><dt>Radius</dt><dd id="rRad">&mdash;</dd></div>
+          <div class="row"><dt>Spin</dt><dd id="rRpm">&mdash;</dd></div>
+          <div class="row"><dt>Level</dt><dd id="rLevel">&mdash;</dd></div>
+        </dl>
+      </section>
+
+      <section class="block scope">
+        <h2>Sample microscope <span id="scopeState">Paused</span></h2>
+        <div class="sector"><span id="sectorNo"></span><span id="sampleNo"></span></div>
+        <canvas id="scopePlot" width="960" height="288" aria-label="Left and right waveforms for one CD sector"></canvas>
+        <input id="samplePick" aria-label="Sample pair in sector" type="range" min="0" max="587" value="0">
+        <div class="word"><span>L</span><code id="leftBits"></code><span id="leftInt"></span></div>
+        <div class="word"><span>R</span><code id="rightBits"></code><span id="rightInt"></span></div>
+        <div class="steps">
+          <button class="btn" data-step="-588">− Sector</button><button class="btn" data-step="-1">− Pair</button>
+          <button class="btn" data-step="1">+ Pair</button><button class="btn" data-step="588">+ Sector</button>
+        </div>
+        <p class="note">Drag to pause and inspect one stereo pair. Each row shows a signed 16-bit value. At 75 sectors per second, 588 pairs × 4 bytes fill one <b>2,352-byte sector</b>.</p>
+        <p class="note" id="scopeInfo"></p>
+      </section>
+    </aside>
+  </div>
   <div class="notes">
     <div>
       <div class="notes-num" id="nNum">01</div>
@@ -291,18 +391,6 @@
     <div class="notes-fig" id="nFig"></div>
   </div>
 
-  <div class="console">
-    <div class="stage" id="stage">
-      <div class="sheen"></div>
-      <canvas id="disc"></canvas>
-      <div class="pip">
-        <canvas id="pip"></canvas>
-        <div class="pip-bar"><span>Groove unrolled</span><span><b id="pipSpan">&mdash;</b></span></div>
-      </div>
-      <div class="stage-note" id="stageNote">Drop a WAV or MP3 anywhere &middot; click the spiral to seek</div>
-      <div class="veil" id="veil">Loading</div>
-    </div>
-
     <div class="rail">
       <section class="block">
         <h2>Source</h2>
@@ -315,20 +403,7 @@
           <div class="row"><dt>Length</dt><dd id="rLen">&mdash;</dd></div>
           <div class="row"><dt>Peak</dt><dd id="rPeak">&mdash;</dd></div>
         </dl>
-      </section>
-
         <p class="note" id="rateNote"></p>
-      </section>
-
-      <section class="block">
-        <h2>Read head</h2>
-        <dl class="readout">
-          <div class="row"><dt>Position</dt><dd class="big" id="rPos">00:00:00</dd></div>
-          <div class="row"><dt>Revolution</dt><dd id="rRev">&mdash;</dd></div>
-          <div class="row"><dt>Radius</dt><dd id="rRad">&mdash;</dd></div>
-          <div class="row"><dt>Spin</dt><dd id="rRpm">&mdash;</dd></div>
-          <div class="row"><dt>Level</dt><dd id="rLevel">&mdash;</dd></div>
-        </dl>
       </section>
 
       <section class="block">
@@ -380,7 +455,6 @@
         <p class="note">Real geometry: track pitch <b>1.6&nbsp;&micro;m</b>, program area <b>25&ndash;58&nbsp;mm</b> radius (a <b>120&nbsp;mm</b> / 4.7&nbsp;in disc), scanned at a constant <b>1.2&nbsp;m/s</b>. The Red Book standard is written in metric, so these are the figures as specified rather than converted. Radii here are true; the drawing compresses <b>20,500</b> revolutions into <b>28</b> visible turns.</p>
       </section>
     </div>
-  </div>
 
   <section class="quiz">
     <h2 style="margin:0 0 6px;font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint);display:flex;justify-content:space-between">Check yourself <span style="color:var(--ink-dim)">answer first, then open</span></h2>
@@ -497,13 +571,13 @@
   var masters = { modern:null, vintage:null, loud:null }, active = 'modern', refPeak = 1;
   var playing = false, offset = 0, startedAt = 0, raf = 0;
   var curIdx = -1;
-  var zoom = 1, zoomTarget = 1, autoZoomed = false, pipWindow = 1.0;
+  var zoom = 1, zoomTarget = 1, pipWindow = 1.0;
   var discStatic = document.createElement('canvas'), linStatic = document.createElement('canvas');
   var geo = { cx:0, cy:0, rIn:0, rOut:0, rHub:0, R:0, dpr:1, pitch:0 };
 
   // ---------- format ----------
   function pad(n){ return (n<10?'0':'')+n; }
-  function msf(s){ if(!isFinite(s)||s<0)s=0; return pad(Math.floor(s/60))+':'+pad(Math.floor(s%60))+':'+pad(Math.floor((s%1)*75)); }
+  function msf(s){ if(!isFinite(s)||s<0)s=0; var f=Math.floor(s*75+1e-8); return pad(Math.floor(f/4500))+':'+pad(Math.floor(f/75)%60)+':'+pad(f%75); }
   function ms(s){ return Math.floor(s/60)+':'+pad(Math.floor(s%60)); }
   function dbfs(v){ if(v<=1e-7) return '-inf dBFS'; var d=20*Math.log10(v); return (d>-0.05&&d<0?'-0.0':d.toFixed(1))+' dBFS'; }
   function commas(n){ return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -1406,9 +1480,9 @@
     geo.dpr = dpr;
     discCv.width = discStatic.width = Math.round(w*dpr);
     discCv.height = discStatic.height = Math.round(h*dpr);
-    var R = Math.min(discCv.width, discCv.height)/2;
+    var R = Math.min(discCv.width, discCv.height)*0.465;
     geo.cx = discCv.width/2; geo.cy = discCv.height/2; geo.R = R;
-    geo.rOut = R*0.945; geo.rIn = R*0.235; geo.rHub = R*0.145;
+    geo.rOut = R*R1/60; geo.rIn = R*R0/60; geo.rHub = R*7.5/60;
     geo.pitch = (geo.rOut-geo.rIn)/TURNS;
     linCv.width = linStatic.width = Math.round(strip.clientWidth*dpr);
     linCv.height = linStatic.height = Math.round(strip.clientHeight*dpr);
@@ -1445,6 +1519,22 @@
     c.fillStyle = g;
     c.beginPath(); c.arc(cx,cy,R*0.995,0,TAU); c.fill();
 
+    // Paired diffraction highlights, cached in the overview.
+    if (c.createConicGradient && c.canvas === discStatic){
+      var shine = c.createConicGradient(-0.45,cx,cy);
+      var stops = ['#151e31','#21334a','#376080','#559eab','#8e86b5','#694970','#2b2c48','#192132','#131824','#202639','#454566','#777690','#434c69','#242c41','#151e31'];
+      for(var side=0;side<2;side++) stops.forEach(function(color,i){
+        shine.addColorStop((side+i/(stops.length-1))/2,color);
+      });
+      c.globalAlpha=0.68; c.fillStyle=shine; c.fill(); c.globalAlpha=1;
+      c.strokeStyle='#a8bbda88'; c.lineWidth=dpr;
+      c.stroke();
+      for(var j=0;j<230;j++){
+        c.strokeStyle=j%3?'#0a102529':'#daeaff14';
+        c.lineWidth=0.45*dpr;
+        c.beginPath(); c.arc(cx,cy,R*(0.49+j*0.00217),0,TAU); c.stroke();
+      }
+    }
     // bare disc: the pregroove nobody wrote to
     if (data){
       var uEnd = songU(1);
@@ -1511,22 +1601,19 @@
 
   function drawHub(c){
     var cx=geo.cx, cy=geo.cy, R=geo.R, dpr=geo.dpr;
-    c.globalCompositeOperation = 'destination-out';
-    c.beginPath(); c.arc(cx,cy,geo.rHub,0,TAU); c.fill();
-    c.globalCompositeOperation = 'source-over';
-    c.fillStyle = '#12151D'; c.beginPath(); c.arc(cx,cy,geo.rHub,0,TAU); c.fill();
-    c.strokeStyle = 'rgba(138,106,46,0.55)'; c.lineWidth = 1*dpr;
-    c.beginPath(); c.arc(cx,cy,geo.rHub,0,TAU); c.stroke();
-    c.fillStyle = '#0A0C11'; c.beginPath(); c.arc(cx,cy,R*0.052,0,TAU); c.fill();
+    var hub = c.createRadialGradient(cx,cy,0,cx,cy,R*.39);
+    [[0,'#080c14'],[.32,'#080c14'],[.33,'#92a0b4'],[.35,'#242e42'],[.61,'#141c2b'],
+     [.63,'#556177'],[.65,'#161e32'],[.96,'#0f1625'],[1,'#39425a']].forEach(function(pair){hub.addColorStop(pair[0],pair[1]);});
+    c.fillStyle=hub; c.beginPath(); c.arc(cx,cy,R*.39,0,TAU); c.fill();
   }
 
   function drawLabels(c){
-    c.fillStyle = 'rgba(90,97,112,0.9)';
+    c.fillStyle = '#bec8dd';
     c.font = (9.5*geo.dpr)+"px 'IBM Plex Mono',ui-monospace,Menlo,monospace";
     c.textAlign = 'center';
     if ('letterSpacing' in c) c.letterSpacing = (1.2*geo.dpr)+'px';
-    c.fillText('LEAD-IN', geo.cx, geo.cy-(geo.rHub+geo.rIn)/2+3*geo.dpr);
-    c.fillText('BARE DISC', geo.cx, geo.cy-geo.rOut-8*geo.dpr);
+    c.fillText('LEAD-IN', geo.cx, geo.cy-geo.R*.32+3*geo.dpr);
+    c.fillText('BARE DISC', geo.cx, geo.cy-geo.R*.76);
     if ('letterSpacing' in c) c.letterSpacing = '0px';
   }
 
@@ -1536,7 +1623,7 @@
     c.clearRect(0,0,discStatic.width,discStatic.height);
     drawBody(c);
     drawRibbon(c, 0, BUCKETS);
-    bloom(discStatic, 0.62);
+    bloom(discStatic, 0.44);
     drawIndexMarks(c);
     drawHub(c);
     drawLabels(c);
@@ -1728,6 +1815,11 @@
     lctx.shadowBlur = 0;
 
     renderPip(t);
+    inspectSample(p);
+    strip.setAttribute('aria-valuenow',Math.round(t*100));
+    strip.setAttribute('aria-valuetext',msf(p));
+    document.getElementById('whole').setAttribute('aria-pressed',zoomTarget===1);
+    document.getElementById('follow').setAttribute('aria-pressed',zoomTarget>1);
 
     el.rPos.textContent = msf(p);
     el.cPos.textContent = msf(p);
@@ -1771,7 +1863,7 @@
     src.start(0, offset);
     playing = true;
     playBtn.textContent = 'Pause';
-    if (zoomTarget <= 1.004){ zoomTarget = 5; autoZoomed = true; }
+
     raf = requestAnimationFrame(loop);
   }
   function stop(toEnd){
@@ -1780,7 +1872,7 @@
     playing = false;
     playBtn.textContent = 'Play';
     cancelAnimationFrame(raf);
-    if (autoZoomed){ zoomTarget = 1; autoZoomed = false; }
+
     paint();
   }
   function toggle(){ playing ? stop(false) : play(); }
@@ -1793,7 +1885,7 @@
   }
   playBtn.addEventListener('click', toggle);
   document.addEventListener('keydown', function(e){
-    if (e.code === 'Space' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); toggle(); }
+    if (e.code === 'Space' && !e.target.closest('button,input,summary,a')){ e.preventDefault(); toggle(); }
   });
   strip.addEventListener('click', function(e){
     if (!buffer) return;
@@ -1820,10 +1912,72 @@
     seek(Math.max(0, Math.min(data.duration, timeAtU(u))));
   });
 
+  document.getElementById('whole').onclick=function(){setZoom(1);};
+  document.getElementById('follow').onclick=function(){setZoom(5);};
+  strip.addEventListener('keydown',function(e){
+    if(!buffer)return;
+    var times={ArrowLeft:position()-5,ArrowRight:position()+5,Home:0,End:buffer.duration};
+    if(Object.hasOwn(times,e.key)){e.preventDefault();seek(times[e.key]);}
+  });
+
+  // A CD sector contains 588 pairs. Display a 16-bit projection of decoded floats.
+  var scope = {};
+  ['scopePlot','samplePick','sectorNo','sampleNo','scopeState','leftBits','rightBits',
+   'leftInt','rightInt','scopeInfo'].forEach(function(id){scope[id]=document.getElementById(id);});
+  function sampleIndex(seconds){
+    return Math.min(buffer.length-1,Math.floor(seconds*buffer.sampleRate+1e-6));
+  }
+  function inspectAt(index){
+    if(!buffer)return;
+    if(playing)stop(false);
+    seek(Math.max(0,Math.min(index,buffer.length-1))/buffer.sampleRate);
+  }
+  document.querySelectorAll('[data-step]').forEach(function(button){
+    button.onclick=function(){if(buffer)inspectAt(sampleIndex(position())+Number(button.dataset.step));};
+  });
+  scope.samplePick.onpointerdown=function(){if(playing)stop(false);};
+  scope.samplePick.oninput=function(){
+    if(buffer)inspectAt(Math.floor(sampleIndex(position())/588)*588+Number(this.value));
+  };
+  var previousScope = {};
+  function inspectSample(seconds){
+    if(!buffer)return;
+    var index=sampleIndex(seconds), within=index%588, start=index-within;
+    if(previousScope.buffer===buffer && previousScope.index===index && previousScope.playing===playing)return;
+    previousScope={buffer:buffer,index:index,playing:playing};
+    var count=Math.min(588,buffer.length-start);
+    scope.scopeState.textContent=playing?'● Live':'Paused';
+    scope.sectorNo.textContent='Sector '+commas(start/588+1);
+    scope.sampleNo.textContent='Pair '+(within+1)+' / '+count;
+    scope.samplePick.max=count-1;
+    scope.samplePick.value=within;
+    scope.scopeInfo.textContent=(buffer.numberOfChannels===1?'Mono duplicated to both channels. ':buffer.numberOfChannels>2?'Showing the first two channels. ':'')+
+      (count<588?'Partial final sector. ':'')+'Values rounded from the decoded master.';
+    var c=scope.scopePlot.getContext('2d'),w=c.canvas.width,h=c.canvas.height;
+    c.clearRect(0,0,w,h);
+    c.lineWidth=2;
+    c.strokeStyle='#273247';
+    c.beginPath();
+    for(var k=0;k<=12;k++){c.moveTo(k*w/12,0);c.lineTo(k*w/12,h);}
+    c.moveTo(0,h/4);c.lineTo(w,h/4);c.moveTo(0,h*.75);c.lineTo(w,h*.75);c.stroke();
+    ['left','right'].forEach(function(side,ch){
+      var samples=buffer.getChannelData(Math.min(ch,buffer.numberOfChannels-1));
+      var n=Math.max(-32768,Math.min(32767,Math.round(samples[index]*32768)));
+      scope[side+'Int'].textContent=n;
+      scope[side+'Bits'].textContent=(n&65535).toString(2).padStart(16,'0').match(/..../g).join(' ');
+      var mid=h*(ch?0.75:0.25);
+      c.strokeStyle=ch?'#d3a0ff':'#65e0ec';
+      c.beginPath();
+      for(var i=0;i<count;i++)c.lineTo(i*w/Math.max(1,count-1),mid-samples[start+i]*h*.24);
+      c.stroke();
+    });
+    c.fillStyle='#ffcb71';c.fillRect(Math.min(w-3,within*(w-3)/Math.max(1,count-1)),0,3,h);
+  }
+
   // ---------- zoom controls ----------
   function setZoom(z){
     zoomTarget = Math.max(1, Math.min(64, z));
-    autoZoomed = false;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) zoom=zoomTarget;
     if (!playing) requestAnimationFrame(paint);
   }
   document.getElementById('zIn').addEventListener('click', function(){ setZoom(zoomTarget*1.6); });
@@ -1839,6 +1993,7 @@
   // ---------- loading ----------
   function present(m){
     data = analyze(buffer);
+    playBtn.disabled=false;
     data.idx = findIndexes(data);
     data.gated = gatedRms(data);
     refPeak = 1;
@@ -1847,6 +2002,7 @@
     active = 'modern';
     pressMaster(); showLoudness();
     var d = buffer.duration;
+    document.getElementById('nowPlaying').textContent = m.title + (m.artist ? ' · '+m.artist : '');
     el.rFile.textContent = m.title; el.rFile.title = m.title;
     el.rArtist.textContent = m.artist || EMPTY;
     el.rAlbum.textContent = m.album || EMPTY;

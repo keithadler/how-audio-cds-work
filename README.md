@@ -7,7 +7,24 @@ Drop in any WAV or MP3 and it becomes the subject.
 
 **[Open it →](https://keithadler.github.io/how-audio-cds-work/)**
 
-![The disc, actual size](docs/disc.png)
+![Disc overview and stereo sample microscope](docs/overview.png)
+
+## From one song to four bytes
+
+Click the waveform to find a loud passage. **Ride the groove** follows the laser
+at 5×. **Full disc** returns to the complete spiral. On the focused waveform,
+Left and Right seek five seconds, and Home and End jump to the boundaries.
+
+Drag the **Sample microscope** slider to pause on one pair of samples. The upper
+trace is left, the lower trace is right. Each binary word is the signed 16-bit
+projection of one decoded channel, with its decimal value alongside. Step by
+one pair or a whole sector and watch the timecode change every 588 pairs.
+The final sector shows only the available samples. Mono is mirrored for display.
+
+The microscope models CD audio before error correction and channel coding.
+Playback retains the browser's floating-point audio.
+
+## The geometry
 
 That small glowing coil is an entire song — 4 minutes 46 seconds of it. Everything
 outside the dashed line is bare polycarbonate that never gets written to. **One song is
