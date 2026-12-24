@@ -297,6 +297,24 @@
     .clock span{font-size:10px}
     .watch{padding-inline:8px;letter-spacing:.04em;gap:5px}
   }
+  html:has(#theater[open]){overflow:hidden}
+  #theater{margin:auto;padding:0;width:min(1080px,94vw,calc((100dvh - 104px)*16/9));
+    max-width:96vw;max-height:96dvh;color:var(--ink);background:var(--panel);
+    border:1px solid #454350;border-radius:12px;box-shadow:0 28px 100px #000b}
+  #theater::backdrop{background:rgba(3,5,10,.91);backdrop-filter:blur(8px)}
+  .film-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:12px 16px 12px 20px;background:linear-gradient(105deg,#26201b,var(--panel) 56%)}
+  .film-bar small{display:block;font:500 10px var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--brass)}
+  .film-bar h2{margin:3px 0 0;font:600 clamp(18px,3vw,25px)/1.1 var(--display)}
+  .film-bar button{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border-radius:50%;font-size:24px}
+  #film{display:block;width:100%;aspect-ratio:16/9;background:black;object-fit:contain}
+  #filmError{padding:16px;text-align:center;margin:0}
+  #filmError button{margin-left:8px}
+  @media(max-width:520px),(max-height:460px){
+    .film-bar{padding:6px 8px 6px 12px}
+    .film-bar small{font-size:9px;letter-spacing:.07em}
+    .film-bar h2{font-size:18px}
+  }
 </style>
 
 <div class="app">
@@ -339,10 +357,10 @@
     </div>
     </div>
     <div class="masthead-actions">
-      <a class="btn watch" href="https://theauraprinciple.com/trailer/music_video.mp4?v=20261221" target="_blank" rel="noopener" aria-label="Watch video — The One Who Let You Go (opens in a new tab)" title="The One Who Let You Go · Opens in a new tab">
+      <button type="button" class="btn watch" aria-haspopup="dialog" aria-controls="theater">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="3" width="18" height="14" rx="3"/><path d="M8 7l5 3-5 3z" fill="currentColor" stroke-linejoin="round"/></svg>
         Watch video
-      </a>
+      </button>
       <button class="btn" id="loadBtn">Open file</button>
     </div>
   </header>
@@ -489,6 +507,21 @@
     <span>Decoded in the browser &middot; space to play &middot; click to seek</span>
   </div>
 </div>
+
+<dialog id="theater" aria-labelledby="filmTitle">
+  <div class="film-bar">
+    <div>
+      <small>The Aura Principle &middot; Music video</small>
+      <h2 id="filmTitle">The One Who Let You Go</h2>
+    </div>
+    <button type="button" class="btn" id="closeFilm" aria-label="Close theater" autofocus>&times;</button>
+  </div>
+  <video id="film" controls playsinline preload="none" aria-labelledby="filmTitle"
+    data-src="https://theauraprinciple.com/trailer/music_video.mp4?v=20261221"></video>
+  <p id="filmError" role="alert" hidden>Video unavailable. Check your connection.
+    <button class="btn" type="button" id="retryFilm">Retry</button>
+  </p>
+</dialog>
 
 <input type="file" id="fileInput" accept="audio/*,.wav,.mp3,.flac,.m4a,.aac,.ogg,.aif,.aiff">
 <script type="text/plain" id="trackData">__TRACK_B64__</script>
@@ -1908,17 +1941,51 @@
     if (was) play(); else paint();
   }
   playBtn.addEventListener('click', toggle);
-  // Leave playback to the official host. Keep the CD cued for the return trip.
-  document.querySelectorAll('.watch, .caption-link').forEach(function(link){
-    function pauseForVideo(e){
-      if(e.type==='auxclick' && e.button!==1)return;
-      videoVisits++;
-      if(playing)stop(false);
-    }
-    link.addEventListener('click',pauseForVideo);
-    link.addEventListener('auxclick',pauseForVideo);
+  var theater = document.getElementById('theater');
+  var film = document.getElementById('film');
+  var filmError = document.getElementById('filmError');
+  function pauseForVideo(e){
+    if (e.type === 'auxclick' && e.button !== 1) return;
+    videoVisits++;
+    if (playing) stop(false);
+  }
+  var captions = document.querySelector('.caption-link');
+  captions.addEventListener('click', pauseForVideo);
+  captions.addEventListener('auxclick', pauseForVideo);
+
+  function startFilm(){
+    filmError.hidden = true;
+    film.src = film.dataset.src;
+    // Keep native controls usable if the browser requires a second tap.
+    film.play().catch(function(err){
+      if (err.name === 'NotAllowedError' && theater.open) film.focus();
+    });
+  }
+  document.querySelector('.watch').addEventListener('click', function(e){
+    pauseForVideo(e);
+    theater.showModal();
+    startFilm();
+  });
+  film.addEventListener('error', function(){
+    if (theater.open && film.error) filmError.hidden = false;
+  });
+  document.getElementById('retryFilm').addEventListener('click', startFilm);
+  document.getElementById('closeFilm').addEventListener('click', function(){ theater.close(); });
+  theater.addEventListener('click', function(e){
+    if (e.target !== theater) return;
+    var box = theater.getBoundingClientRect();
+    if (e.clientX < box.left || e.clientX > box.right ||
+        e.clientY < box.top || e.clientY > box.bottom) theater.close();
+  });
+  theater.addEventListener('close', function(){
+    if (theater.open) return;
+    film.pause();
+    film.removeAttribute('src');
+    film.load();
+    filmError.hidden = true;
   });
   document.addEventListener('keydown', function(e){
+    if (theater.open) return;
     if (e.code === 'Space' && !e.target.closest('button,input,summary,a')){ e.preventDefault(); toggle(); }
   });
   strip.addEventListener('click', function(e){
